@@ -1,0 +1,21 @@
+# Ignore virtual environment
+venv/
+
+# Ignore Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# OS metadata
+.DS_Store
+
+# API keys / secrets
+.env
+
+# Ignore media output files (but keep the folder)
+Media/*
+!Media/.gitkeep
+
+# Editable subtitle files
+editable_subs/*
+!editable_subs/.gitkeep
