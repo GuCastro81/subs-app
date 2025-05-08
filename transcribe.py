@@ -1,9 +1,16 @@
 import os
+from dotenv import load_dotenv
 from openai import OpenAI
 from moviepy.video.io.VideoFileClip import VideoFileClip
+import json
 
-# === Setup OpenAI client ===
-client = OpenAI(api_key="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")
+# === Load API Key securely ===
+load_dotenv()
+api_key = os.getenv("OPENAI_API_KEY")
+if not api_key:
+    raise ValueError("❌ API key not found. Make sure it's set in your .env file.")
+
+client = OpenAI(api_key=api_key)
 
 # === Set paths ===
 MEDIA_FOLDER = "Media"
@@ -41,31 +48,10 @@ with open(audio_path, "rb") as f:
 with open(os.path.join(MEDIA_FOLDER, "transcript.txt"), "w", encoding="utf-8") as txt:
     txt.write(transcript.text)
 
-# === Helper: Format time ===
-def format_timestamp(seconds):
-    hours = int(seconds // 3600)
-    minutes = int((seconds % 3600) // 60)
-    secs = int(seconds % 60)
-    millis = int((seconds % 1) * 1000)
-    return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
-
-# === Save filtered SRT ===
-srt_path = os.path.join(MEDIA_FOLDER, "output.srt")
-with open(srt_path, "w", encoding="utf-8") as srt:
-    index = 1
-    for seg in transcript.segments:
-        # ⛔ Skip segments with no text or very short duration
-        if seg.text.strip() == "" or (seg.end - seg.start) < 0.5:
-            continue
-        # Optional: skip very early segments unless they're meaningful
-        if seg.start < 1.0 and len(seg.text.strip()) < 5:
-            continue
-
-        srt.write(f"{index}\n")
-        srt.write(f"{format_timestamp(seg.start)} --> {format_timestamp(seg.end)}\n")
-        srt.write(f"{seg.text.strip()}\n\n")
-        index += 1
+# === Save full segments for formatting later ===
+with open(os.path.join(MEDIA_FOLDER, "segments.json"), "w", encoding="utf-8") as segfile:
+    json.dump([seg.model_dump() for seg in transcript.segments], segfile, indent=2)
 
 print("✅ Transcrição concluída! Arquivos salvos em /Media:")
 print("📝 transcript.txt")
-print("💬 output.srt")
+print("🧩 segments.json (for formatting)")
