@@ -6,14 +6,13 @@ from datetime import timedelta
 # === Parameters ===
 MAX_LINE_LENGTH = 42
 MAX_LINES = 2
-MAX_CPS = 17  # Netflix-style max CPS
+MAX_CPS = 17
 MEDIA_FOLDER = "Media"
 EDITABLE_FOLDER = "editable_subs"
 INPUT_JSON = os.path.join(MEDIA_FOLDER, "segments.json")
 OUTPUT_SRT = os.path.join(MEDIA_FOLDER, "output-formatted.srt")
 OUTPUT_EDITABLE_JSON = os.path.join(EDITABLE_FOLDER, "output.json")
 
-# Ensure editable_subs exists
 os.makedirs(EDITABLE_FOLDER, exist_ok=True)
 
 # === Helpers ===
@@ -29,39 +28,30 @@ def calculate_cps(text, start, end):
     return len(text.replace("\n", "")) / duration if duration > 0 else 0
 
 def smart_line_break(text):
-    words = text.split()
-    lines = []
-    current = ""
-    for word in words:
-        if len(current + " " + word) <= MAX_LINE_LENGTH:
-            current = (current + " " + word).strip()
-        else:
-            lines.append(current)
-            current = word
-    if current:
-        lines.append(current)
+    # If the text is already short enough, no split needed
+    if len(text) <= MAX_LINE_LENGTH:
+        return text
 
-    if len(lines) > MAX_LINES:
-        flat = " ".join(lines)
-        split = re.split(r'(?<=[.,!?])\s+|(?=\b(?:and|but|or|so|porque|mais|mas)\b)', flat)
-        segments = []
-        temp = ""
-        for chunk in split:
-            if len(temp + chunk) <= MAX_LINE_LENGTH:
-                temp += chunk
-            else:
-                segments.append(temp.strip())
-                temp = chunk
-        if temp:
-            segments.append(temp.strip())
-        return "\n".join(segments[:MAX_LINES])
-    return "\n".join(lines[:MAX_LINES])
+    # Try to split at the last punctuation within the limit
+    break_point = -1
+    for p in ".!?,;:":
+        pos = text.rfind(p, 0, MAX_LINE_LENGTH)
+        if pos > break_point:
+            break_point = pos + 1  # After punctuation
+
+    # If no punctuation found, split at last space
+    if break_point <= 0:
+        break_point = text.rfind(" ", 0, MAX_LINE_LENGTH)
+    if break_point <= 0:
+        break_point = MAX_LINE_LENGTH  # Fallback to hard split
+
+    # Insert \N at break point, ensuring no space issues
+    return text[:break_point].rstrip() + r"\N" + text[break_point:].lstrip()
 
 # === Load raw segments ===
 with open(INPUT_JSON, "r", encoding="utf-8") as f:
     segments = json.load(f)
 
-# === Process and format ===
 formatted_blocks = []
 editable_subs = []
 
@@ -73,19 +63,23 @@ for idx, seg in enumerate(segments, 1):
     if text == "" or (end - start) < 0.5:
         continue
 
-    formatted = smart_line_break(text)
-    cps = calculate_cps(formatted, start, end)
+    formatted_text = smart_line_break(text)
+    cps = calculate_cps(formatted_text.replace(r"\N", ""), start, end)
 
-    # === Add to .srt
-    block = f"{idx}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{formatted}\n"
+    # === For .srt, use \n instead of \N
+    srt_text = formatted_text.replace(r"\N", "\n")
+    
+    # === For editable JSON, keep \N
+    json_text = formatted_text
+
+    block = f"{idx}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{srt_text}\n"
     formatted_blocks.append(block)
 
-    # === Add to editable JSON
     editable_subs.append({
         "index": idx,
         "start": format_timestamp(start),
         "end": format_timestamp(end),
-        "text": formatted,
+        "text": json_text,
         "edited": False,
         "font": "Arial",
         "size": 48,
@@ -102,6 +96,6 @@ with open(OUTPUT_SRT, "w", encoding="utf-8") as f:
 with open(OUTPUT_EDITABLE_JSON, "w", encoding="utf-8") as f:
     json.dump(editable_subs, f, indent=2)
 
-print("✅ Formatação concluída!")
-print(f"💬 SRT salvo em: {OUTPUT_SRT}")
-print(f"🧩 JSON editável salvo em: {OUTPUT_EDITABLE_JSON}")
+print("✅ SRT formatting clean and correct!")
+print(f"💬 SRT saved at: {OUTPUT_SRT}")
+print(f"🧩 Editable JSON saved at: {OUTPUT_EDITABLE_JSON}")
