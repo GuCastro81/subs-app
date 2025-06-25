@@ -1,6 +1,0 @@
-openai
-moviepy
-python-dotenv
-whisper
-torch
-torchaudio

@@ -16,6 +16,9 @@ def format_timestamp(srt_time):
 with open(INPUT_JSON, "r", encoding="utf-8") as f:
     subs = json.load(f)
 
+# ✅ Ordena os blocos por tempo de início
+subs = sorted(subs, key=lambda x: x["start"])
+
 # === Write SRT ===
 with open(OUTPUT_SRT, "w", encoding="utf-8") as f:
     for sub in subs:

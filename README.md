@@ -20,104 +20,106 @@ Inspired by tools like Maestra and Rev, it supports the entire subtitle pipeline
 
 ## 📁 Folder Structure
 
+```
 subs-app/
-├── config/ # Style config (font, size, color)
 ├── data/
-│ └── dataset/
-│ ├── VT-SSum-main/ # Raw JSON data with segmented sentences
-│ └── Formatted/ # Preprocessed train/dev/test samples
-├── editable_subs/ # Human-editable JSON subtitles
-├── evaluation/ # Model evaluation scripts
-├── export/
-│ ├── export_srt.py
-│ └── export_ass.py
-├── inference/
-│ ├── infer_segmenter.py # Use trained T5 model to segment new transcript
-│ ├── transcribe.py # Audio → transcript
-│ └── translate.py # Subtitle → translated subtitle
-├── logs/ # TensorBoard logs
-├── Media/ # Input media and working files
-├── Training/
-│ ├── segmenter_model/ # Fine-tuned T5 model
-│ ├── segmenter_model_local/ # Locally saved model
-│ └── train_segmenter.py # Script to train segmenter on SRT targets
-├── format_srt.py # Heuristic formatter (line breaks, CPS, etc.)
-├── generate_metadata.py # Metadata for editable_subs
-├── prepare_dataset.py # Converts VT-SSum JSON into train/dev/test pairs
+│   └── dataset/
+│       ├── OPUS/                # Raw OpenSubtitles .txt files
+│       │   ├── train/
+│       │   ├── val/
+│       │   └── test/
+│       └── Formatted/           # Preprocessed samples ready for training
+│           ├── train/
+│           │   ├── sample_0000/
+│           │   │   ├── transcript.txt
+│           │   │   ├── target.txt
+│           │   │   └── reference.srt
+├── editable_subs/               # Human-editable subtitles (.json)
+├── evaluation/                  # Evaluation and metrics
+├── export/                      # SRT and ASS export scripts
+├── inference/                   # Inference + formatting + translation
+├── Training/                    # T5 training + model checkpoints
+├── Media/                       # Raw media files (audio/video)
+├── logs/                        # Training logs (TensorBoard)
 ├── requirements.txt
 └── README.md
-
-yaml
-Copy
-Edit
+```
 
 ---
 
 ## 📦 Dataset Preprocessing
 
-We use the VT-SSum dataset as source.  
-To convert it into model-ready format:
+We now use **OpenSubtitles v2024 (OPUS)** instead of VT-SSum.
 
+### Step 1: Prepare `transcript.txt`, `target.txt`, and `reference.srt`
 ```bash
 python data/prepare_dataset.py
-It will generate files like:
+```
 
-bash
-Copy
-Edit
-data/dataset/Formatted/
-├── train/
-│   ├── sample_0000/
-│   │   ├── transcript.txt
-│   │   └── reference.srt
-🧠 Model Training (T5 Segmenter)
-To train your subtitle segmentation model:
+This script:
+- Reads `.txt` files from `data/dataset/OPUS/train|val|test/`
+- Groups 1–3 sentences per sample
+- Outputs samples to `data/dataset/Formatted/`
 
-bash
-Copy
-Edit
+### Step 2: Format `reference.srt` with heuristic line-breaking
+```bash
+python data/format_reference_srt.py
+```
+
+This improves `reference.srt` formatting with:
+- Smart punctuation-based line breaks
+- 2-line max per subtitle
+- CPS limit (`MAX_CPS = 17`)
+
+---
+
+## 🧠 Model Training (T5 Segmenter)
+
+To train the segmentation model:
+```bash
 python Training/train_segmenter.py
-This fine-tunes a t5-small or t5-large model to generate .srt-style subtitles from full transcripts.
+```
 
-🧪 Evaluation
-bash
-Copy
-Edit
+This fine-tunes a `t5-small` or `t5-large` model to learn subtitle splitting from `transcript.txt` → `target.txt`.
+
+---
+
+## 🧪 Evaluation
+
+```bash
 python evaluation/log_metrics.py
 tensorboard --logdir logs
-View metrics like ROUGE-1, ROUGE-L, and loss plotted in TensorBoard.
+```
 
-✨ Inference Pipeline
-To segment a new transcript (e.g., Media/IACP website.txt):
+Track metrics like ROUGE-1, ROUGE-L, and training loss via TensorBoard.
 
-bash
-Copy
-Edit
-python inference/infer_segmenter.py
-This generates segments.json, which then passes through:
+---
 
-bash
-Copy
-Edit
-python inference/format_srt.py
-python export/export_srt.py
-For styled .ass export (font, color, alignment):
+## ✨ Inference Pipeline
 
-bash
-Copy
-Edit
-python export/export_ass.py
-🔧 Editable JSON
-Generate a human-editable .json for the future web UI:
+To run a full pipeline on a new media file:
+```bash
+python inference/transcribe.py        # Audio → transcript
+python inference/infer_segmenter.py   # Transcript → segments
+python inference/format_srt.py        # Format to .srt-style
+python export/export_srt.py           # Export .srt
+python export/export_ass.py           # Export styled .ass
+```
 
-bash
-Copy
-Edit
+---
+
+## 🔧 Editable JSON Format
+
+To generate a human-editable JSON subtitle file for web UI:
+```bash
 python generate_metadata.py
-✅ requirements.txt
-txt
-Copy
-Edit
+```
+
+---
+
+## ✅ requirements.txt
+
+```
 openai
 moviepy
 python-dotenv
@@ -130,14 +132,19 @@ evaluate
 srt
 nltk
 rouge_score
-🧪 Coming Soon
-✅ Web editor for collaborative subtitling
+```
 
-✅ Auto style tuning based on speaker emotion
+---
 
-✅ Voice separation and speaker labeling
+## 🧪 Coming Soon
 
-✅ UI for visual subtitle positioning
+- ✅ Web editor for collaborative subtitling  
+- ✅ Auto style tuning based on speaker emotion  
+- ✅ Voice separation and speaker labeling  
+- ✅ Visual UI for positioning subtitles
 
-📄 License
+---
+
+## 📄 License
+
 MIT License.

@@ -19,3 +19,11 @@ Media/*
 # Editable subtitle files
 editable_subs/*
 !editable_subs/.gitkeep
+
+# Ignore old and new trained models
+Training/segmenter_model/
+Training/segmenter_model_local/
+
+# Ignore training logs
+logs/*
+!logs/.gitkeep
